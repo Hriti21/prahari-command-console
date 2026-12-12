@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prahari · Himalayan Road Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   PRAHARI — DESIGN TOKENS
+   Subject: a Himalayan road-monitoring command center.
+   Palette pulled from the terrain + instrument panel, not a
+   generic dark-mode default.
+   ============================================================ */
+:root{
+  --base:       #171B21;   /* Slate Granite */
+  --surface:    #1E242C;   /* Ridge */
+  --surface-2:  #262E38;   /* Ridge, raised */
+  --surface-3:  #2E3742;   /* Ridge, hover */
+  --line:       #333D49;   /* Contour */
+  --line-soft:  #262E38;
+  --ink:        #EDF1F5;   /* Snowline */
+  --muted:      #9AA7B5;   /* Fog */
+  --muted-2:    #647080;   /* Fog, deep */
+  --accent:     #E2A33B;   /* Flare Amber — signature, used sparingly */
+  --accent-ink: #1A1406;
+  --safe:       #4FA98D;   /* Glacier Teal */
+  --safe-soft:  #1B2E29;
+  --warn:       #D98A3D;
+  --warn-soft:  #2E2417;
+  --danger:     #D1503F;   /* Signal Red */
+  --danger-soft:#2E1D1A;
+  --info:       #5C93C9;
+  --info-soft:  #1B2530;
+
+  --font-display: 'Sora', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 16px;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.3);
+  --shadow-2: 0 8px 24px rgba(0,0,0,.35);
+  --shadow-3: 0 20px 60px rgba(0,0,0,.5);
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+html,body{ height:100%; }
+body{
+  background:var(--base);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:14px;
+  line-height:1.5;
+  overflow-x:hidden;
+  cursor:none;
+}
+@media (hover:none), (pointer:coarse){ body{ cursor:auto; } #cursor-dot,#cursor-ring{ display:none!important; } }
+@media (prefers-reduced-motion: reduce){ *{ animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important; scroll-behavior:auto!important; } }
+
+.hidden{ display:none!important; }
+::selection{ background:var(--accent); color:var(--accent-ink); }
+a{ color:inherit; }
+button{ font-family:inherit; cursor:none; }
+@media (hover:none), (pointer:coarse){ button{ cursor:pointer; } }
+input,select{ font-family:inherit; cursor:none; }
+
+/* ---------- scrollbars ---------- */
+::-webkit-scrollbar{ width:9px; height:9px; }
+::-webkit-scrollbar-track{ background:transparent; }
+::-webkit-scrollbar-thumb{ background:var(--line); border-radius:8px; }
+::-webkit-scrollbar-thumb:hover{ background:var(--muted-2); }
+
+/* ============================================================
+   CUSTOM CURSOR — viewfinder reticle
+   ============================================================ */
+#cursor-dot,#cursor-ring{
+  position:fixed; top:0; left:0; pointer-events:none; z-index:9999;
+  transform:translate(-50%,-50%);
+}
+#cursor-dot{
+  width:4px; height:4px; border-radius:50%;
+  background:var(--accent);
+  transition:opacity .15s ease;
+}
+#cursor-ring{
+  width:26px; height:26px;
+  border:1px solid rgba(226,163,59,.55);
+  border-radius:50%;
+  transition:width .18s cubic-bezier(.2,.9,.3,1), height .18s cubic-bezier(.2,.9,.3,1),
+             border-color .18s ease, border-radius .18s ease, opacity .15s ease;
+}
+#cursor-ring::before,#cursor-ring::after{
+  content:""; position:absolute; background:rgba(226,163,59,.55);
+}
+#cursor-ring::before{ top:50%; left:-6px; width:5px; height:1px; transform:translateY(-50%); }
+#cursor-ring::after{ top:-6px; left:50%; width:1px; height:5px; transform:translateX(-50%); }
+body.cursor-pointer #cursor-ring{ width:40px; height:40px; border-color:var(--accent); border-radius:8px; }
+body.cursor-pointer #cursor-dot{ opacity:0; }
+body.cursor-danger #cursor-ring{ border-color:var(--danger); }
+body.cursor-safe #cursor-ring{ border-color:var(--safe); }
+
+/* ============================================================
+   SHARED — bracket / instrument-readout motif
+   ============================================================ */
+.bracket{ position:relative; }
+.bracket::before,.bracket::after{
+  content:""; position:absolute; width:9px; height:9px;
+  border-color:var(--muted-2); opacity:.7;
+}
+.bracket::before{ top:-1px; left:-1px; border-top:1.5px solid; border-left:1.5px solid; }
+.bracket::after{ bottom:-1px; right:-1px; border-bottom:1.5px solid; border-right:1.5px solid; }
+.bracket.on::before,.bracket.on::after{ border-color:var(--accent); opacity:1; }
+.bracket.danger::before,.bracket.danger::after{ border-color:var(--danger); opacity:1; }
+.bracket.safe::before,.bracket.safe::after{ border-color:var(--safe); opacity:1; }
+
+.readout{ font-family:var(--font-mono); font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+.eyebrow{
+  font-family:var(--font-mono); font-size:10.5px; font-weight:600;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--muted);
+}
+.badge{
+  display:inline-flex; align-items:center; gap:5px;
+  font-family:var(--font-mono); font-size:9.5px; font-weight:600;
+  letter-spacing:.08em; text-transform:uppercase;
+  padding:3px 7px; border-radius:4px; border:1px solid transparent;
+}
+.badge.live{ color:var(--safe); background:var(--safe-soft); border-color:rgba(79,169,141,.35); }
+.badge.demo{ color:var(--muted); background:var(--surface-3); border-color:var(--line); }
+.badge.model{ color:var(--info); background:var(--info-soft); border-color:rgba(92,147,201,.35); }
+.badge.danger{ color:var(--danger); background:var(--danger-soft); border-color:rgba(209,80,63,.4); }
+.badge .dot{ width:5px; height:5px; border-radius:50%; background:currentColor; }
+.badge .dot.pulse{ animation:pulse 1.8s ease-in-out infinite; }
+@keyframes pulse{ 0%,100%{ opacity:1; box-shadow:0 0 0 0 currentColor;} 50%{ opacity:.55; } }
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  font-family:var(--font-body); font-weight:600; font-size:12.5px;
+  padding:9px 15px; border-radius:var(--radius-s); border:1px solid var(--line);
+  background:var(--surface-2); color:var(--ink);
+  transition:background .15s ease, border-color .15s ease, transform .1s ease;
+}
+.btn:hover{ background:var(--surface-3); border-color:var(--muted-2); }
+.btn:active{ transform:scale(.97); }
+.btn.primary{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+.btn.primary:hover{ background:#eeb257; }
+.btn.danger{ background:var(--danger); color:#fff; border-color:var(--danger); }
+.btn.danger:hover{ background:#dd5c4b; }
+.btn.safe{ background:var(--safe); color:#0d1f1a; border-color:var(--safe); }
+.btn.safe:hover{ background:#5fbb9e; }
+.btn.ghost{ background:transparent; }
+.btn:disabled{ opacity:.4; pointer-events:none; }
+.btn.small{ padding:6px 10px; font-size:11px; }
+
+.card{
+  background:var(--surface); border:1px solid var(--line-soft);
+  border-radius:var(--radius-m);
+}
+
+/* ============================================================
+   LANDING
+   ============================================================ */
+#landing{
+  position:relative; min-height:100vh; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; overflow:hidden; padding:40px 24px;
+}
+#landing .contours{ position:absolute; inset:0; z-index:0; opacity:.5; }
+#landing .contours svg{ width:100%; height:100%; }
+#landing .vignette{
+  position:absolute; inset:0; z-index:1;
+  background:radial-gradient(ellipse at 50% 40%, transparent 0%, var(--base) 78%);
+}
+.landing-inner{ position:relative; z-index:2; max-width:760px; text-align:center; }
+.landing-mark{
+  display:inline-flex; align-items:center; gap:10px; margin-bottom:28px;
+  font-family:var(--font-mono); font-size:11px; letter-spacing:.18em; color:var(--muted);
+}
+.landing-mark .ring{ width:7px; height:7px; border-radius:50%; border:1.5px solid var(--accent); }
+h1.wordmark{
+  font-family:var(--font-display); font-weight:800; font-size:clamp(42px,7vw,74px);
+  letter-spacing:-.02em; line-height:1; color:var(--ink); margin-bottom:16px;
+}
+h1.wordmark span{ color:var(--accent); }
+.landing-inner p.tag{
+  font-size:16.5px; color:var(--muted); max-width:520px; margin:0 auto 40px;
+  line-height:1.6;
+}
+.landing-inner p.tag b{ color:var(--ink); font-weight:600; }
+.mode-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; max-width:640px; margin:0 auto; }
+@media (max-width:640px){ .mode-grid{ grid-template-columns:1fr; } }
+.mode-card{
+  text-align:left; padding:22px 20px; border-radius:var(--radius-l);
+  background:var(--surface); border:1px solid var(--line);
+  transition:border-color .18s ease, transform .18s ease, background .18s ease;
+  position:relative; overflow:hidden;
+}
+.mode-card:hover{ border-color:var(--accent); transform:translateY(-2px); background:var(--surface-2); }
+.mode-card .icn{ width:34px; height:34px; margin-bottom:14px; }
+.mode-card h3{ font-family:var(--font-display); font-size:17px; font-weight:700; margin-bottom:6px; }
+.mode-card p{ font-size:12.5px; color:var(--muted); line-height:1.55; margin-bottom:14px; }
+.mode-card .go{ font-family:var(--font-mono); font-size:11px; color:var(--accent); letter-spacing:.06em; }
+.landing-foot{
+  position:relative; z-index:2; margin-top:34px;
+  font-family:var(--font-mono); font-size:10.5px; color:var(--muted-2); letter-spacing:.08em;
+  display:flex; gap:18px; flex-wrap:wrap; justify-content:center;
+}
+
+/* ============================================================
+   APP SHELL
+   ============================================================ */
+#app,#traveller{ min-height:100vh; display:flex; flex-direction:column; }
+
+.statusbar{
+  height:52px; flex:0 0 auto; display:flex; align-items:center; gap:18px;
+  padding:0 18px; border-bottom:1px solid var(--line-soft); background:var(--surface);
+  position:sticky; top:0; z-index:50;
+}
+.statusbar .brand{ display:flex; align-items:center; gap:9px; cursor:none; }
+@media (hover:none), (pointer:coarse){ .statusbar .brand{ cursor:pointer; } }
+.statusbar .brand .mark{ width:20px; height:20px; }
+.statusbar .brand b{ font-family:var(--font-display); font-size:14.5px; font-weight:700; letter-spacing:-.01em; }
+.statusbar .brand .ver{ font-family:var(--font-mono); font-size:9.5px; color:var(--muted-2); }
+.statusbar .sep{ width:1px; height:22px; background:var(--line); }
+.statusbar .clock{ font-family:var(--font-mono); font-size:12px; color:var(--muted); }
+.statusbar .clock b{ color:var(--ink); font-weight:600; }
+.statusbar .spacer{ flex:1; }
+.statusbar .chip{
+  display:flex; align-items:center; gap:7px; font-size:12px; color:var(--muted);
+  padding:6px 11px; border-radius:20px; background:var(--surface-2); border:1px solid var(--line);
+}
+.statusbar .avatar{
+  width:30px; height:30px; border-radius:50%; background:var(--surface-3);
+  border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--accent);
+}
+
+.shell{ flex:1; display:flex; min-height:0; }
+
+.rail{
+  width:64px; flex:0 0 auto; background:var(--surface); border-right:1px solid var(--line-soft);
+  display:flex; flex-direction:column; align-items:center; padding:16px 0; gap:4px;
+}
+.rail-btn{
+  width:44px; height:44px; border-radius:var(--radius-m); background:transparent; border:1px solid transparent;
+  display:flex; align-items:center; justify-content:center; color:var(--muted); position:relative;
+  transition:background .15s ease, color .15s ease;
+}
+.rail-btn:hover{ background:var(--surface-2); color:var(--ink); }
+.rail-btn.active{ background:var(--surface-2); color:var(--accent); border-color:var(--line); }
+.rail-btn.active::before{
+  content:""; position:absolute; left:-16px; top:50%; transform:translateY(-50%);
+  width:3px; height:20px; background:var(--accent); border-radius:2px;
+}
+.rail-btn svg{ width:20px; height:20px; }
+.rail-btn .tip{
+  position:absolute; left:56px; top:50%; transform:translateY(-50%);
+  background:var(--surface-3); border:1px solid var(--line); color:var(--ink);
+  padding:6px 10px; border-radius:6px; font-size:11.5px; white-space:nowrap;
+  opacity:0; pointer-events:none; transition:opacity .12s ease, transform .12s ease;
+  transform:translate(-6px,-50%); z-index:60; box-shadow:var(--shadow-2);
+}
+.rail-btn:hover .tip{ opacity:1; transform:translate(0,-50%); }
+.rail .rail-bottom{ margin-top:auto; }
+
+.content{ flex:1; min-width:0; overflow-y:auto; }
+.tab{ display:none; padding:22px 26px 60px; max-width:1520px; }
+.tab.active{ display:block; }
+
+.pagehead{ display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:18px; gap:16px; flex-wrap:wrap; }
+.pagehead h2{ font-family:var(--font-display); font-size:21px; font-weight:700; letter-spacing:-.01em; margin-top:4px; }
+.pagehead p{ font-size:12.5px; color:var(--muted); margin-top:4px; max-width:520px; }
+.pagehead .actions{ display:flex; gap:8px; }
+
+/* ---------- alert ticker ---------- */
+.ticker{
+  display:flex; align-items:center; gap:12px; background:var(--danger-soft);
+  border:1px solid rgba(209,80,63,.35); border-radius:var(--radius-m);
+  padding:10px 14px; margin-bottom:18px; font-size:12.5px;
+}
+.ticker .flag{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:.1em; color:var(--danger); flex:0 0 auto; }
+.ticker .msg{ color:var(--ink); flex:1; }
+.ticker .msg b{ color:var(--danger); }
+.ticker.hidden{ display:none; }
+
+/* ============================================================
+   MAP TAB — three column operations layout
+   ============================================================ */
+.ops-grid{ display:grid; grid-template-columns:300px 1fr 320px; gap:16px; align-items:start; }
+@media (max-width:1180px){ .ops-grid{ grid-template-columns:1fr; } }
+
+.seg-list{ display:flex; flex-direction:column; gap:8px; }
+.seg-card{
+  padding:13px 14px; border-radius:var(--radius-m); background:var(--surface); border:1px solid var(--line-soft);
+  cursor:none; transition:border-color .15s ease, background .15s ease;
+}
+@media (hover:none), (pointer:coarse){ .seg-card{ cursor:pointer; } }
+.seg-card:hover{ border-color:var(--muted-2); background:var(--surface-2); }
+.seg-card.selected{ border-color:var(--accent); background:var(--surface-2); }
+.seg-card .row1{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+.seg-card .name{ font-size:13px; font-weight:600; }
+.seg-card .km{ font-family:var(--font-mono); font-size:10px; color:var(--muted-2); }
+.seg-card .row2{ display:flex; align-items:center; justify-content:space-between; }
+.seg-card .score{ font-family:var(--font-mono); font-size:19px; font-weight:700; }
+.seg-card .status-pill{
+  font-family:var(--font-mono); font-size:9px; font-weight:700; letter-spacing:.08em;
+  padding:2px 7px; border-radius:4px; text-transform:uppercase;
+}
+.s-critical{ color:var(--danger); } .p-critical{ background:var(--danger-soft); color:var(--danger); }
+.s-high{ color:var(--warn); } .p-high{ background:var(--warn-soft); color:var(--warn); }
+.s-moderate{ color:var(--accent); } .p-moderate{ background:rgba(226,163,59,.12); color:var(--accent); }
+.s-low{ color:var(--safe); } .p-low{ background:var(--safe-soft); color:var(--safe); }
+.seg-card .blocked-tag{
+  margin-top:8px; display:flex; align-items:center; gap:6px; font-family:var(--font-mono);
+  font-size:9.5px; font-weight:700; letter-spacing:.08em; color:var(--danger);
+}
+
+.map-panel{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); overflow:hidden; }
+.map-panel-head{ display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line-soft); }
+.map-panel-head .eyebrow{ margin-bottom:2px; }
+.map-legend{ display:flex; gap:12px; flex-wrap:wrap; }
+.map-legend span{ display:flex; align-items:center; gap:5px; font-size:10.5px; color:var(--muted); }
+.map-legend i{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+.map-canvas{ padding:8px 8px 4px; }
+.map-canvas svg{ width:100%; height:auto; display:block; }
+
+.detail-panel{ display:flex; flex-direction:column; gap:14px; }
+.detail-panel .card{ padding:16px; }
+.detail-empty{ padding:40px 16px; text-align:center; color:var(--muted-2); font-size:12.5px; }
+.detail-empty svg{ width:34px; height:34px; margin-bottom:10px; opacity:.5; }
+.detail-head{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:10px; gap:8px; }
+.detail-head h4{ font-family:var(--font-display); font-size:15px; font-weight:700; }
+.detail-head .km{ font-family:var(--font-mono); font-size:10.5px; color:var(--muted); margin-top:2px; }
+.readout-big{ display:flex; align-items:baseline; gap:6px; margin:10px 0 12px; }
+.readout-big .num{ font-family:var(--font-mono); font-size:36px; font-weight:700; line-height:1; }
+.readout-big .max{ font-family:var(--font-mono); font-size:14px; color:var(--muted-2); }
+.factor-row{ display:flex; align-items:center; gap:8px; margin-bottom:7px; font-size:11.5px; }
+.factor-row .flabel{ width:88px; flex:0 0 auto; color:var(--muted); }
+.factor-row .fbar{ flex:1; height:5px; background:var(--surface-3); border-radius:3px; overflow:hidden; }
+.factor-row .fbar i{ display:block; height:100%; background:var(--accent); border-radius:3px; }
+.factor-row .fval{ width:32px; flex:0 0 auto; text-align:right; font-family:var(--font-mono); font-size:10.5px; color:var(--muted); }
+.detail-actions{ display:flex; gap:8px; margin-top:14px; }
+.detail-actions .btn{ flex:1; }
+
+.cascade-chain{ display:flex; flex-direction:column; }
+.cascade-step{ display:flex; gap:10px; padding:9px 0; }
+.cascade-step .rail-dot{ width:10px; flex:0 0 auto; display:flex; flex-direction:column; align-items:center; }
+.cascade-step .rail-dot i{ width:8px; height:8px; border-radius:50%; margin-top:3px; }
+.cascade-step .rail-dot .line{ width:1px; flex:1; background:var(--line); margin-top:3px; }
+.cascade-step:last-child .rail-dot .line{ display:none; }
+.cascade-step .body b{ display:block; font-size:12px; font-weight:600; }
+.cascade-step .body span{ font-size:11px; color:var(--muted); }
+
+/* ============================================================
+   CELLULAR OPS TAB
+   ============================================================ */
+.cell-grid{ display:grid; grid-template-columns:1fr 380px; gap:18px; }
+@media (max-width:1080px){ .cell-grid{ grid-template-columns:1fr; } }
+.radar-card{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:18px; }
+.radar-wrap{ display:flex; justify-content:center; padding:10px 0 6px; }
+.radar-wrap svg{ width:100%; max-width:480px; height:auto; }
+.stat-strip{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px; }
+.stat-box{ background:var(--surface-2); border:1px solid var(--line-soft); border-radius:var(--radius-m); padding:12px 14px; }
+.stat-box .lbl{ font-size:10.5px; color:var(--muted); margin-bottom:6px; }
+.stat-box .val{ font-family:var(--font-mono); font-size:22px; font-weight:700; }
+.stat-box.safe .val{ color:var(--safe); }
+.stat-box.warn .val{ color:var(--warn); }
+.stat-box.danger .val{ color:var(--danger); }
+
+.notify-log{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:16px; max-height:640px; display:flex; flex-direction:column; }
+.notify-log .log-scroll{ flex:1; overflow-y:auto; margin-top:12px; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
+.log-row{ display:flex; align-items:flex-start; gap:9px; padding:9px 10px; border-radius:var(--radius-s); background:var(--surface-2); font-size:11.5px; }
+.log-row i.ic{ width:15px; height:15px; flex:0 0 auto; margin-top:1px; }
+.log-row .txt b{ font-weight:600; }
+.log-row .txt .meta{ display:block; color:var(--muted-2); font-family:var(--font-mono); font-size:9.5px; margin-top:2px; }
+.log-empty{ text-align:center; color:var(--muted-2); font-size:12px; padding:30px 10px; }
+
+/* ============================================================
+   CAMERA TAB
+   ============================================================ */
+.cam-toolbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+.privacy-toggle{ display:flex; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--line-soft); border-radius:20px; padding:7px 8px 7px 14px; }
+.privacy-toggle span{ font-size:12px; color:var(--muted); }
+.switch{ width:36px; height:20px; border-radius:12px; background:var(--surface-3); border:1px solid var(--line); position:relative; cursor:none; flex:0 0 auto; }
+@media (hover:none), (pointer:coarse){ .switch{ cursor:pointer; } }
+.switch i{ position:absolute; top:1px; left:1px; width:16px; height:16px; border-radius:50%; background:var(--muted); transition:transform .18s ease, background .18s ease; }
+.switch.on{ background:var(--safe-soft); border-color:var(--safe); }
+.switch.on i{ transform:translateX(16px); background:var(--safe); }
+
+.cam-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+@media (max-width:1080px){ .cam-grid{ grid-template-columns:repeat(2,1fr); } }
+@media (max-width:680px){ .cam-grid{ grid-template-columns:1fr; } }
+.cam-tile{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); overflow:hidden; }
+.cam-feed{ position:relative; aspect-ratio:16/10; overflow:hidden; background:#0e1116; }
+.cam-feed svg{ position:absolute; inset:0; width:100%; height:100%; }
+.cam-feed .scanline{
+  position:absolute; left:0; right:0; height:26%; top:-30%;
+  background:linear-gradient(to bottom, transparent, rgba(255,255,255,.05), transparent);
+  animation:scan 6s linear infinite;
+}
+@keyframes scan{ 0%{ top:-30%; } 100%{ top:110%; } }
+.cam-feed .rec{ position:absolute; top:9px; left:10px; display:flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:9.5px; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); }
+.cam-feed .rec i{ width:6px; height:6px; border-radius:50%; background:var(--danger); animation:pulse 1.6s infinite; }
+.cam-feed .tstamp{ position:absolute; bottom:9px; left:10px; font-family:var(--font-mono); font-size:9px; color:rgba(255,255,255,.75); }
+.cam-feed .status-chip{
+  position:absolute; top:9px; right:10px; font-family:var(--font-mono); font-size:8.5px; font-weight:700; letter-spacing:.06em;
+  padding:2px 6px; border-radius:4px; text-transform:uppercase;
+}
+.cam-feed .privacy-box{ position:absolute; backdrop-filter:blur(7px); background:rgba(20,24,30,.35); border-radius:3px; }
+.cam-feed .ai-box{
+  position:absolute; border:1.5px solid var(--accent); border-radius:3px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,0) ;
+}
+.cam-feed .ai-box .lbl{
+  position:absolute; bottom:100%; left:-1.5px; background:var(--accent); color:var(--accent-ink);
+  font-family:var(--font-mono); font-size:8.5px; font-weight:700; padding:1.5px 5px; white-space:nowrap; border-radius:2px 2px 0 0;
+}
+.cam-meta{ padding:11px 13px; }
+.cam-meta .row{ display:flex; align-items:center; justify-content:space-between; }
+.cam-meta .name{ font-size:12.5px; font-weight:600; }
+.cam-meta .loc{ font-family:var(--font-mono); font-size:10px; color:var(--muted-2); margin-top:2px; }
+
+/* ============================================================
+   ML TAB
+   ============================================================ */
+.ml-grid{ display:grid; grid-template-columns:340px 1fr; gap:18px; align-items:start; }
+@media (max-width:1000px){ .ml-grid{ grid-template-columns:1fr; } }
+.model-card{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:20px; }
+.model-card .mhead{ display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.model-card .mhead .micon{ width:42px; height:42px; border-radius:10px; background:var(--info-soft); border:1px solid rgba(92,147,201,.35); display:flex; align-items:center; justify-content:center; }
+.model-card .mhead .micon svg{ width:22px; height:22px; color:var(--info); }
+.model-card .mhead h4{ font-family:var(--font-display); font-size:15px; font-weight:700; }
+.model-card .mhead .sub{ font-family:var(--font-mono); font-size:10px; color:var(--muted-2); margin-top:2px; }
+.metric-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0; }
+.metric-box{ background:var(--surface-2); border:1px solid var(--line-soft); border-radius:var(--radius-s); padding:11px 12px; }
+.metric-box .lbl{ font-size:10px; color:var(--muted); margin-bottom:4px; }
+.metric-box .val{ font-family:var(--font-mono); font-size:19px; font-weight:700; color:var(--ink); }
+.class-list{ margin-top:14px; }
+.class-row{ display:flex; align-items:center; gap:8px; padding:5px 0; font-size:11px; }
+.class-row .cdot{ width:7px; height:7px; border-radius:2px; flex:0 0 auto; }
+.class-row span{ color:var(--muted); flex:1; }
+.class-row b{ font-family:var(--font-mono); font-size:10.5px; }
+
+.detect-console{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:20px; }
+.detect-frame{ position:relative; aspect-ratio:16/9; border-radius:var(--radius-m); overflow:hidden; background:#0e1116; margin-bottom:16px; }
+.detect-frame svg{ position:absolute; inset:0; width:100%; height:100%; }
+.detect-frame .overlay-msg{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px;
+  background:rgba(14,17,22,.55); font-family:var(--font-mono); font-size:12px; color:var(--muted); text-align:center;
+}
+.detect-frame .spinner{ width:26px; height:26px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent); animation:spin 1s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+.detect-result{ display:none; gap:14px; align-items:center; background:var(--surface-2); border:1px solid var(--line-soft); border-radius:var(--radius-m); padding:14px 16px; margin-bottom:14px; }
+.detect-result.show{ display:flex; }
+.detect-result .conf-ring{ position:relative; width:56px; height:56px; flex:0 0 auto; }
+.detect-result .conf-ring svg{ width:100%; height:100%; transform:rotate(-90deg); }
+.detect-result .conf-ring .pct{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:12.5px; font-weight:700; }
+.detect-result .info b{ display:block; font-size:13.5px; margin-bottom:2px; }
+.detect-result .info span{ font-size:11px; color:var(--muted); }
+.detect-log-list{ display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; }
+.dlog-row{ display:flex; align-items:center; justify-content:space-between; padding:8px 10px; background:var(--surface-2); border-radius:var(--radius-s); font-size:11px; }
+.dlog-row .l{ color:var(--muted); }
+.dlog-row .r{ font-family:var(--font-mono); color:var(--ink); }
+
+/* ============================================================
+   AUDIT TAB
+   ============================================================ */
+.audit-table{ width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); overflow:hidden; }
+.audit-table thead th{
+  text-align:left; font-family:var(--font-mono); font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--muted); background:var(--surface-2); padding:11px 14px; font-weight:600; border-bottom:1px solid var(--line-soft);
+}
+.audit-table tbody td{ padding:12px 14px; border-bottom:1px solid var(--line-soft); font-size:12px; vertical-align:top; }
+.audit-table tbody tr:last-child td{ border-bottom:none; }
+.audit-table .ts{ font-family:var(--font-mono); font-size:10.5px; color:var(--muted-2); white-space:nowrap; }
+.audit-table .actor{ color:var(--muted); }
+.audit-empty{ text-align:center; padding:50px 20px; color:var(--muted-2); font-size:12.5px; }
+
+/* ============================================================
+   TRAVELLER PORTAL
+   ============================================================ */
+#traveller .statusbar{ background:var(--surface); }
+.trav-hero{ padding:44px 24px 8px; text-align:center; }
+.trav-hero h2{ font-family:var(--font-display); font-size:28px; font-weight:800; margin-bottom:8px; }
+.trav-hero p{ color:var(--muted); font-size:13.5px; }
+.trav-wrap{ max-width:720px; margin:0 auto; padding:28px 24px 70px; }
+.trav-form{ background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:20px; display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+.trav-field{ flex:1; min-width:160px; display:flex; flex-direction:column; gap:6px; }
+.trav-field label{ font-size:10.5px; color:var(--muted); font-family:var(--font-mono); letter-spacing:.05em; text-transform:uppercase; }
+.trav-field select{
+  background:var(--surface-2); border:1px solid var(--line); color:var(--ink); border-radius:var(--radius-s);
+  padding:10px 11px; font-size:13px; appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239AA7B5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 12px center;
+}
+.trav-swap{ width:36px; height:36px; border-radius:50%; background:var(--surface-2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+
+.trav-result{ margin-top:22px; display:none; }
+.trav-result.show{ display:block; }
+.result-banner{ border-radius:var(--radius-l); padding:22px; display:flex; gap:16px; align-items:flex-start; }
+.result-banner.clear{ background:var(--safe-soft); border:1px solid rgba(79,169,141,.35); }
+.result-banner.alt{ background:var(--warn-soft); border:1px solid rgba(217,138,61,.35); }
+.result-banner.blocked{ background:var(--danger-soft); border:1px solid rgba(209,80,63,.4); }
+.result-banner .ricon{ width:38px; height:38px; flex:0 0 auto; }
+.result-banner h3{ font-family:var(--font-display); font-size:16.5px; font-weight:700; margin-bottom:5px; }
+.result-banner p{ font-size:12.5px; color:var(--ink); opacity:.85; line-height:1.55; }
+.result-meta{ display:flex; gap:20px; margin-top:16px; flex-wrap:wrap; }
+.result-meta .m{ }
+.result-meta .m .l{ font-size:10px; color:var(--muted); margin-bottom:3px; }
+.result-meta .m .v{ font-family:var(--font-mono); font-size:15px; font-weight:700; }
+
+.route-path{ margin-top:18px; background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:16px; }
+.route-path .eyebrow{ margin-bottom:10px; }
+.route-step{ display:flex; align-items:center; gap:10px; padding:8px 0; font-size:12.5px; }
+.route-step .n{ width:22px; height:22px; border-radius:50%; background:var(--surface-2); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:10px; flex:0 0 auto; }
+.route-step.bad .n{ border-color:var(--danger); color:var(--danger); }
+.route-step.good .n{ border-color:var(--safe); color:var(--safe); }
+.route-step .t{ flex:1; }
+.route-step .t small{ display:block; color:var(--muted-2); font-family:var(--font-mono); font-size:9.5px; margin-top:1px; }
+
+.subscribe-box{ margin-top:18px; background:var(--surface); border:1px solid var(--line-soft); border-radius:var(--radius-l); padding:16px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.subscribe-box .txt{ flex:1; min-width:180px; }
+.subscribe-box .txt b{ display:block; font-size:12.5px; margin-bottom:2px; }
+.subscribe-box .txt span{ font-size:11px; color:var(--muted); }
+.subscribe-box input{ background:var(--surface-2); border:1px solid var(--line); color:var(--ink); border-radius:var(--radius-s); padding:9px 11px; font-size:12.5px; width:170px; }
+
+.trust-strip{ display:flex; gap:14px; justify-content:center; margin-top:30px; flex-wrap:wrap; }
+.trust-strip .t{ display:flex; align-items:center; gap:6px; font-size:10.5px; color:var(--muted-2); }
+.trust-strip .t i{ width:6px; height:6px; border-radius:50%; }
+
+/* toast */
+#toast-wrap{ position:fixed; bottom:20px; right:20px; z-index:9000; display:flex; flex-direction:column; gap:8px; }
+.toast{
+  background:var(--surface-3); border:1px solid var(--line); color:var(--ink); padding:12px 16px;
+  border-radius:var(--radius-m); font-size:12.5px; box-shadow:var(--shadow-2); max-width:320px;
+  display:flex; gap:10px; align-items:flex-start; animation:toastin .25s cubic-bezier(.2,.9,.3,1);
+}
+.toast b{ display:block; margin-bottom:2px; }
+.toast.safe{ border-color:rgba(79,169,141,.4); }
+.toast.danger{ border-color:rgba(209,80,63,.45); }
+@keyframes toastin{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+</style>
+</head>
+<body>
+
+<div id="cursor-dot"></div>
+<div id="cursor-ring"></div>
+<div id="toast-wrap"></div>
+
+<!-- ============================================================
+     LANDING
+     ============================================================ -->
+<div id="landing">
+  <div class="contours">
+    <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <g fill="none" stroke="#333D49" stroke-width="1">
+        <path d="M-50,650 Q200,560 400,610 T900,560 T1250,620"/>
+        <path d="M-50,600 Q220,500 430,560 T920,500 T1250,570"/>
+        <path d="M-50,540 Q240,430 460,500 T940,430 T1250,510"/>
+        <path d="M-50,470 Q260,350 480,430 T960,350 T1250,440"/>
+        <path d="M-50,390 Q280,270 500,350 T980,260 T1250,360"/>
+        <path d="M-50,300 Q300,180 520,260 T1000,170 T1250,270"/>
+      </g>
+    </svg>
+  </div>
+  <div class="vignette"></div>
+  <div class="landing-inner">
+    <div class="landing-mark"><span class="ring"></span> HIMALAYAN ROAD INTELLIGENCE · DEMO BUILD</div>
+    <h1 class="wordmark">PRAHARI<span>.</span></h1>
+    <p class="tag">Not just where a road is dangerous — <b>what happens next</b>. Live risk fusion, cascade prediction and resident alerting for mountain highways.</p>
+    <div class="mode-grid">
+      <button class="mode-card" data-cursor="pointer" onclick="enterAuthority()">
+        <svg class="icn" viewBox="0 0 24 24" fill="none" stroke="#E2A33B" stroke-width="1.6"><path d="M3 12l2-7h14l2 7M3 12v7a1 1 0 001 1h2a1 1 0 001-1v-2h10v2a1 1 0 001 1h2a1 1 0 001-1v-7M3 12h18M7 15h.01M17 15h.01"/></svg>
+        <h3>Authority Console</h3>
+        <p>Monitor road segments, block or reopen after clearance, dispatch resident alerts and review the camera network.</p>
+        <span class="go">ENTER CONSOLE →</span>
+      </button>
+      <button class="mode-card" data-cursor="pointer" onclick="enterTraveller()">
+        <svg class="icn" viewBox="0 0 24 24" fill="none" stroke="#4FA98D" stroke-width="1.6"><path d="M9 20l-5.5-2V4L9 6m0 14l6-2m-6 2V6m6 12l5.5 2V6L15 4m0 14V4m0 0L9 6"/></svg>
+        <h3>Traveller Portal</h3>
+        <p>Check the current risk on your route before you drive, and see the recommended alternate if one exists.</p>
+        <span class="go">PLAN A ROUTE →</span>
+      </button>
+    </div>
+  </div>
+  <div class="landing-foot">
+    <span>NH-05 · KINNAUR CORRIDOR</span>
+    <span>NH-21 · PANDOH–KULLU–MANALI</span>
+    <span>PROTOTYPE — DEMO DATA</span>
+  </div>
+</div>
+
+<!-- ============================================================
+     AUTHORITY CONSOLE
+     ============================================================ -->
+<div id="app" class="hidden">
+  <div class="statusbar">
+    <div class="brand" data-cursor="pointer" onclick="goLanding()">
+      <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#E2A33B" stroke-width="1.8"><path d="M12 2l9 16H3z"/><path d="M12 9l4.5 9h-9z" opacity=".5"/></svg>
+      <b>PRAHARI</b><span class="ver">CONSOLE v2</span>
+    </div>
+    <div class="sep"></div>
+    <div class="clock readout" id="clock">--:--:--</div>
+    <div class="spacer"></div>
+    <div class="chip"><span class="badge demo"><i class="dot pulse"></i>DEMO DATA</span></div>
+    <div class="chip" data-cursor="pointer" onclick="switchTab('audit')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
+      <span id="alertCount">2 active</span>
+    </div>
+    <div class="avatar">SK</div>
+  </div>
+
+  <div class="shell">
+    <nav class="rail">
+      <button class="rail-btn active" data-tab="map" data-cursor="pointer" onclick="switchTab('map')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 20l-5.5-2V4L9 6m0 14l6-2m-6 2V6m6 12l5.5 2V6L15 4m0 14V4m0 0L9 6"/></svg>
+        <span class="tip">Operations Map</span>
+      </button>
+      <button class="rail-btn" data-tab="cellular" data-cursor="pointer" onclick="switchTab('cellular')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/></svg>
+        <span class="tip">Cellular Alert Ops</span>
+      </button>
+      <button class="rail-btn" data-tab="cameras" data-cursor="pointer" onclick="switchTab('cameras')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        <span class="tip">Camera Network</span>
+      </button>
+      <button class="rail-btn" data-tab="ml" data-cursor="pointer" onclick="switchTab('ml')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <span class="tip">ML Detection</span>
+      </button>
+      <button class="rail-btn" data-tab="audit" data-cursor="pointer" onclick="switchTab('audit')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12h6M9 16h6M9 8h6M5 3h14a1 1 0 011 1v16a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg>
+        <span class="tip">Audit Log</span>
+      </button>
+      <div class="rail-bottom">
+        <button class="rail-btn" data-cursor="pointer" onclick="goLanding()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          <span class="tip">Exit console</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="content">
+
+      <!-- ===== MAP TAB ===== -->
+      <section class="tab active" id="tab-map">
+        <div class="pagehead">
+          <div>
+            <div class="eyebrow">OPERATIONS · NH-05 KINNAUR CORRIDOR</div>
+            <h2>Road segment monitor</h2>
+            <p>Fusion risk score per segment. Select a segment to view its cascade impact, or block it after a confirmed hazard.</p>
+          </div>
+        </div>
+        <div class="ticker" id="ticker">
+          <span class="flag">⬤ CRITICAL</span>
+          <span class="msg" id="tickerMsg"><b>NH-05 · Kinnaur Gateway (KM 214)</b> crossed the isolation threshold — Rampur Bushahr &amp; Reckong Peo now depend on a single alternate route.</span>
+        </div>
+
+        <div class="ops-grid">
+          <div>
+            <div class="eyebrow" style="margin-bottom:10px;">SEGMENTS — 5 MONITORED</div>
+            <div class="seg-list" id="segList"></div>
+          </div>
+
+          <div class="map-panel">
+            <div class="map-panel-head">
+              <div>
+                <div class="eyebrow">CORRIDOR MAP</div>
+              </div>
+              <div class="map-legend">
+                <span><i style="background:#D1503F"></i>Critical</span>
+                <span><i style="background:#D98A3D"></i>High</span>
+                <span><i style="background:#E2A33B"></i>Moderate</span>
+                <span><i style="background:#4FA98D"></i>Low</span>
+              </div>
+            </div>
+            <div class="map-canvas" id="mapCanvas"></div>
+          </div>
+
+          <div class="detail-panel" id="detailPanel"></div>
+        </div>
+      </section>
+
+      <!-- ===== CELLULAR TAB ===== -->
+      <section class="tab" id="tab-cellular">
+        <div class="pagehead">
+          <div>
+            <div class="eyebrow">RESIDENT ALERTING</div>
+            <h2>Cellular alert operations</h2>
+            <p>When a segment is blocked, every subscriber within a 10&nbsp;km radius of the hazard point is notified. Devices with no signal are located through the nearest cell tower and reached by broadcast.</p>
+          </div>
+          <div class="actions">
+            <button class="btn primary" data-cursor="pointer" id="runNotifyBtn" onclick="runCellularOps()">Simulate notification run</button>
+          </div>
+        </div>
+
+        <div class="cell-grid">
+          <div class="radar-card">
+            <div class="eyebrow">10 KM ALERT RADIUS — NH-05 KM 214</div>
+            <div class="radar-wrap"><svg id="radarSvg" viewBox="0 0 480 480"></svg></div>
+            <div class="stat-strip">
+              <div class="stat-box"><div class="lbl">Subscribers in radius</div><div class="val readout" id="statTotal">—</div></div>
+              <div class="stat-box safe"><div class="lbl">Reached · SMS / app</div><div class="val readout" id="statReached">—</div></div>
+              <div class="stat-box warn"><div class="lbl">Located via tower</div><div class="val readout" id="statTower">—</div></div>
+            </div>
+          </div>
+          <div class="notify-log">
+            <div class="eyebrow">DISPATCH LOG</div>
+            <div class="log-scroll" id="notifyLog">
+              <div class="log-empty">Run a notification simulation to populate the dispatch log.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== CAMERAS TAB ===== -->
+      <section class="tab" id="tab-cameras">
+        <div class="pagehead">
+          <div>
+            <div class="eyebrow">FIELD SENSORS</div>
+            <h2>Camera network</h2>
+            <p>Six dashcam / roadside units along the corridor feed the detection model. Faces and number plates are blurred before any frame is stored or reviewed.</p>
+          </div>
+        </div>
+        <div class="cam-toolbar">
+          <span class="badge demo"><i class="dot"></i>6 units · 4 online</span>
+          <div class="privacy-toggle">
+            <span>Blur faces &amp; number plates</span>
+            <div class="switch on" id="privacySwitch" data-cursor="pointer" onclick="togglePrivacy()"><i></i></div>
+          </div>
+        </div>
+        <div class="cam-grid" id="camGrid"></div>
+      </section>
+
+      <!-- ===== ML TAB ===== -->
+      <section class="tab" id="tab-ml">
+        <div class="pagehead">
+          <div>
+            <div class="eyebrow">COMPUTER VISION</div>
+            <h2>Hazard detection model</h2>
+            <p>Validation metrics from the most recent training run, and a live-style detection console for the current corridor feed.</p>
+          </div>
+        </div>
+        <div class="ml-grid">
+          <div class="model-card">
+            <div class="mhead">
+              <div class="micon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></div>
+              <div>
+                <h4>PRAHARI‑VISION v2</h4>
+                <div class="sub">YOLOv8n‑seg · 7 classes</div>
+              </div>
+            </div>
+            <span class="badge model"><i class="dot"></i>DEMO BENCHMARK — RECALIBRATE BEFORE FIELD USE</span>
+            <div class="metric-grid">
+              <div class="metric-box"><div class="lbl">mAP50</div><div class="val readout">91.2%</div></div>
+              <div class="metric-box"><div class="lbl">Precision</div><div class="val readout">89.6%</div></div>
+              <div class="metric-box"><div class="lbl">Recall</div><div class="val readout">92.4%</div></div>
+              <div class="metric-box"><div class="lbl">Train frames</div><div class="val readout">1,860</div></div>
+            </div>
+            <div class="class-list">
+              <div class="eyebrow" style="margin-bottom:6px;">DETECTION CLASSES</div>
+              <div class="class-row"><span class="cdot" style="background:#D1503F"></span><span>Rockfall / debris</span><b>94%</b></div>
+              <div class="class-row"><span class="cdot" style="background:#D98A3D"></span><span>Standing water</span><b>90%</b></div>
+              <div class="class-row"><span class="cdot" style="background:#D98A3D"></span><span>Mudflow</span><b>87%</b></div>
+              <div class="class-row"><span class="cdot" style="background:#E2A33B"></span><span>Fallen tree</span><b>91%</b></div>
+              <div class="class-row"><span class="cdot" style="background:#5C93C9"></span><span>Road crack</span><b>88%</b></div>
+              <div class="class-row"><span class="cdot" style="background:#4FA98D"></span><span>No hazard</span><b>96%</b></div>
+            </div>
+          </div>
+
+          <div class="detect-console">
+            <div class="eyebrow" style="margin-bottom:12px;">LIVE DETECTION CONSOLE</div>
+            <div class="detect-frame" id="detectFrame">
+              <svg viewBox="0 0 400 225" preserveAspectRatio="xMidYMid slice"></svg>
+              <div class="overlay-msg" id="detectOverlay">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9AA7B5" stroke-width="1.6"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+                Select "Run detection" to analyse the latest frame from CAM‑02
+              </div>
+            </div>
+            <div class="detect-result" id="detectResult"></div>
+            <button class="btn primary" data-cursor="pointer" onclick="runDetection()" style="width:100%; margin-bottom:16px;">Run detection on latest frame</button>
+            <div class="eyebrow" style="margin-bottom:8px;">RECENT DETECTIONS</div>
+            <div class="detect-log-list" id="detectLog">
+              <div class="log-empty">No detections run yet this session.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== AUDIT TAB ===== -->
+      <section class="tab" id="tab-audit">
+        <div class="pagehead">
+          <div>
+            <div class="eyebrow">ACCOUNTABILITY</div>
+            <h2>Audit log</h2>
+            <p>Every block, unblock and alert dispatch is timestamped and attributed for post-incident review.</p>
+          </div>
+        </div>
+        <table class="audit-table">
+          <thead><tr><th style="width:150px;">Timestamp</th><th style="width:150px;">Actor</th><th style="width:110px;">Action</th><th>Detail</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ============================================================
+     TRAVELLER PORTAL
+     ============================================================ -->
+<div id="traveller" class="hidden">
+  <div class="statusbar">
+    <div class="brand" data-cursor="pointer" onclick="goLanding()">
+      <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="#4FA98D" stroke-width="1.8"><path d="M12 2l9 16H3z"/><path d="M12 9l4.5 9h-9z" opacity=".5"/></svg>
+      <b>PRAHARI</b><span class="ver">TRAVELLER</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn ghost small" data-cursor="pointer" onclick="goLanding()">Exit</button>
+  </div>
+
+  <div class="trav-hero">
+    <h2>Check your route before you drive</h2>
+    <p>Live-style risk check for the NH‑05 / NH‑21 corridor network</p>
+  </div>
+
+  <div class="trav-wrap">
+    <div class="trav-form">
+      <div class="trav-field">
+        <label>From</label>
+        <select id="travFrom">
+          <option>Shimla</option>
+          <option>Rampur Bushahr</option>
+        </select>
+      </div>
+      <div class="trav-swap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA7B5" stroke-width="2"><path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/></svg>
+      </div>
+      <div class="trav-field">
+        <label>To</label>
+        <select id="travTo">
+          <option>Reckong Peo</option>
+          <option>Kalpa</option>
+          <option>Sangla</option>
+          <option>Chitkul</option>
+        </select>
+      </div>
+      <button class="btn primary" data-cursor="pointer" onclick="checkRoute()" style="height:41px; padding:0 22px;">Check route</button>
+    </div>
+
+    <div class="trav-result" id="travResult"></div>
+
+    <div class="subscribe-box">
+      <div class="txt"><b>Get SMS alerts for this route</b><span>We'll text you if risk changes before you travel.</span></div>
+      <input type="tel" placeholder="+91 98XXX XXXXX">
+      <button class="btn small" data-cursor="pointer" onclick="subscribeAlert()">Subscribe</button>
+    </div>
+
+    <div class="trust-strip">
+      <span class="t"><i style="background:#4FA98D"></i>Live rainfall &amp; seismic feed</span>
+      <span class="t"><i style="background:#E2A33B"></i>Simulated corridor demo</span>
+      <span class="t"><i style="background:#5C93C9"></i>Model estimate — not a guarantee</span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  segments: [
+    { id:'nh05-214', name:'NH‑05 · Kinnaur Gateway', km:'KM 214', risk:7.85, status:'critical', blocked:true,
+      factors:{ rainfall:82, seismic:18, terrain:71, visual:64 },
+      villages:['Rampur Bushahr','Reckong Peo'] },
+    { id:'nh05-peo', name:'NH‑05 · Beyond Reckong Peo', km:'KM 245', risk:5.45, status:'high', blocked:false,
+      factors:{ rainfall:58, seismic:15, terrain:52, visual:40 },
+      villages:['Reckong Peo'] },
+    { id:'sangla-turn', name:'Sangla Turnoff', km:'KM 12', risk:4.65, status:'high', blocked:false,
+      factors:{ rainfall:49, seismic:12, terrain:55, visual:33 },
+      villages:['Sangla','Chitkul'] },
+    { id:'kataula', name:'Kataula Bypass', km:'KM 8', risk:3.2, status:'moderate', blocked:false,
+      factors:{ rainfall:34, seismic:10, terrain:38, visual:22 },
+      villages:['Rampur Bushahr','Reckong Peo','Kalpa'] },
+    { id:'rampur-local', name:'Rampur Local Road', km:'KM 3', risk:2.01, status:'low', blocked:false,
+      factors:{ rainfall:20, seismic:8, terrain:24, visual:14 },
+      villages:['Rampur Bushahr'] },
+  ],
+  settlements:{
+    'Rampur Bushahr':{ pop:11500, routes:['rampur-local','kataula'] },
+    'Reckong Peo':{ pop:8700, routes:['nh05-peo','kataula'] },
+    'Kalpa':{ pop:1800, routes:['kataula'] },
+    'Sangla':{ pop:2200, routes:['sangla-turn','kataula'] },
+    'Chitkul':{ pop:650, routes:['sangla-turn'] },
+  },
+  selectedSegment:'nh05-214',
+  privacyOn:true,
+  audit:[
+    { ts:relTime(-42), actor:'SDM Kinnaur (Demo)', action:'BLOCKED', detail:'NH‑05 · Kinnaur Gateway (KM 214) — confirmed rockfall, fusion score 7.85' },
+    { ts:relTime(-40), actor:'System', action:'ALERT SENT', detail:'Cellular notification dispatched to 3,240 subscribers within 10km' },
+  ],
+};
+
+function relTime(min){
+  const d = new Date(Date.now()+min*60000);
+  return d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+}
+function nowStamp(){ return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+
+const statusColor = { critical:'#D1503F', high:'#D98A3D', moderate:'#E2A33B', low:'#4FA98D' };
+
+/* ============================================================
+   CUSTOM CURSOR
+   ============================================================ */
+(function(){
+  const dot = document.getElementById('cursor-dot');
+  const ring = document.getElementById('cursor-ring');
+  let mx=innerWidth/2, my=innerHeight/2, rx=mx, ry=my;
+  document.addEventListener('mousemove', e=>{
+    mx=e.clientX; my=e.clientY;
+    dot.style.left=mx+'px'; dot.style.top=my+'px';
+    const el = e.target.closest('button,a,select,input,[data-cursor="pointer"]');
+    document.body.classList.toggle('cursor-pointer', !!el);
+  });
+  function loop(){
+    rx += (mx-rx)*0.22; ry += (my-ry)*0.22;
+    ring.style.left=rx+'px'; ring.style.top=ry+'px';
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function enterAuthority(){
+  document.getElementById('landing').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  render();
+}
+function enterTraveller(){
+  document.getElementById('landing').classList.add('hidden');
+  document.getElementById('traveller').classList.remove('hidden');
+}
+function goLanding(){
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('traveller').classList.add('hidden');
+  document.getElementById('landing').classList.remove('hidden');
+}
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelectorAll('.rail-btn[data-tab]').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+}
+
+/* clock */
+setInterval(()=>{ const el=document.getElementById('clock'); if(el) el.textContent = new Date().toLocaleTimeString('en-IN',{hour12:false}); },1000);
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+function toast(title, msg, kind){
+  const wrap = document.getElementById('toast-wrap');
+  const t = document.createElement('div');
+  t.className = 'toast'+(kind?' '+kind:'');
+  t.innerHTML = `<div><b>${title}</b>${msg}</div>`;
+  wrap.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 4200);
+}
+
+/* ============================================================
+   RENDER — SEGMENT LIST
+   ============================================================ */
+function render(){
+  renderSegList();
+  renderMap();
+  renderDetail();
+  renderAudit();
+  renderCameras();
+  updateTicker();
+}
+
+function renderSegList(){
+  const wrap = document.getElementById('segList');
+  wrap.innerHTML = state.segments.map(s=>`
+    <div class="seg-card ${s.id===state.selectedSegment?'selected':''}" data-cursor="pointer" onclick="selectSegment('${s.id}')">
+      <div class="row1"><span class="name">${s.name}</span></div>
+      <div class="km">${s.km}</div>
+      <div class="row2" style="margin-top:6px;">
+        <span class="score readout s-${s.status}">${s.risk.toFixed(2)}</span>
+        <span class="status-pill p-${s.status}">${s.status}</span>
+      </div>
+      ${s.blocked ? `<div class="blocked-tag"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/></svg> ROAD BLOCKED</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function selectSegment(id){
+  state.selectedSegment = id;
+  renderSegList();
+  renderMap();
+  renderDetail();
+}
+
+/* ============================================================
+   RENDER — MAP
+   ============================================================ */
+function renderMap(){
+  const seg = state.segments;
+  // fixed schematic layout: a main corridor line with branch to sangla, kataula bypass parallel
+  const nodes = {
+    'shimla':{x:40,y:40,label:'Shimla ▸'},
+    'rampur-local':{x:120,y:110},
+    'nh05-214':{x:210,y:190},
+    'nh05-peo':{x:300,y:270},
+    'kataula':{x:230,y:330},
+    'sangla-turn':{x:380,y:330},
+  };
+  const segCoords = {
+    'rampur-local': [[40,40],[95,150]],
+    'nh05-214': [[95,150],[210,190]],
+    'nh05-peo': [[210,190],[320,310]],
+    'kataula': [[95,150],[240,375]],
+    'sangla-turn': [[210,190],[400,375]],
+  };
+  const villagePos = {
+    'Rampur Bushahr':[95,150],'Reckong Peo':[320,310],'Kalpa':[240,375],
+    'Sangla':[400,375],'Chitkul':[440,410],
+  };
+
+  let svg = `<svg viewBox="-10 0 520 460" xmlns="http://www.w3.org/2000/svg">`;
+  // contour bg
+  svg += `<g opacity="0.12" stroke="#5C93C9" fill="none" stroke-width="1">
+    <path d="M-20,420 Q150,380 300,410 T520,390"/>
+    <path d="M-20,370 Q160,320 320,360 T520,330"/>
+  </g>`;
+  // segments
+  state.segments.forEach(s=>{
+    const c = segCoords[s.id]; if(!c) return;
+    const col = s.blocked ? '#D1503F' : statusColor[s.status];
+    const dash = s.blocked ? '6,5' : 'none';
+    const sel = s.id===state.selectedSegment;
+    svg += `<line x1="${c[0][0]}" y1="${c[0][1]}" x2="${c[1][0]}" y2="${c[1][1]}"
+      stroke="${col}" stroke-width="${sel?7:5}" stroke-linecap="round" stroke-dasharray="${dash}"
+      opacity="${sel?1:0.85}" style="cursor:pointer" onclick="selectSegment('${s.id}')"/>`;
+    if(s.blocked){
+      const mx=(c[0][0]+c[1][0])/2, my=(c[0][1]+c[1][1])/2;
+      svg += `<g transform="translate(${mx},${my})">
+        <circle r="11" fill="#171B21" stroke="#D1503F" stroke-width="1.5"/>
+        <path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#D1503F" stroke-width="2" stroke-linecap="round"/>
+      </g>`;
+    }
+  });
+  // local connector (Sangla -> Chitkul, same road, not separately monitored)
+  svg += `<line x1="400" y1="375" x2="440" y2="410" stroke="#4FA98D" stroke-width="3" stroke-linecap="round" opacity="0.6"/>`;
+  // village nodes
+  Object.entries(villagePos).forEach(([name,[x,y]])=>{
+    svg += `<g>
+      <circle cx="${x}" cy="${y}" r="5" fill="#171B21" stroke="#9AA7B5" stroke-width="1.5"/>
+      <text x="${x+9}" y="${y+3}" fill="#9AA7B5" font-family="JetBrains Mono" font-size="9">${name}</text>
+    </g>`;
+  });
+  // origin marker
+  svg += `<g transform="translate(40,40)">
+    <circle r="6" fill="#E2A33B"/>
+    <text x="10" y="4" fill="#EDF1F5" font-family="JetBrains Mono" font-weight="700" font-size="10">Shimla (origin)</text>
+  </g>`;
+  svg += `</svg>`;
+  document.getElementById('mapCanvas').innerHTML = svg;
+}
+
+/* ============================================================
+   RENDER — DETAIL PANEL
+   ============================================================ */
+function renderDetail(){
+  const s = state.segments.find(x=>x.id===state.selectedSegment);
+  const wrap = document.getElementById('detailPanel');
+  if(!s){ wrap.innerHTML = `<div class="card detail-empty">Select a segment to inspect it.</div>`; return; }
+
+  const factorRows = Object.entries(s.factors).map(([k,v])=>`
+    <div class="factor-row">
+      <span class="flabel">${k}</span>
+      <span class="fbar"><i style="width:${v}%; background:${v>65?'#D1503F':v>40?'#E2A33B':'#4FA98D'}"></i></span>
+      <span class="fval">${v}%</span>
+    </div>`).join('');
+
+  const cascadeSteps = s.blocked ? s.villages.map((v,i)=>{
+    const alt = state.settlements[v].routes.filter(r=>r!==s.id);
+    const altSeg = alt.map(r=>state.segments.find(x=>x.id===r)).filter(Boolean);
+    const stillOpen = altSeg.some(a=>!a.blocked && a.risk<6);
+    return `<div class="cascade-step">
+      <div class="rail-dot"><i style="background:${stillOpen?'#E2A33B':'#D1503F'}"></i><div class="line"></div></div>
+      <div class="body"><b>${v}</b><span>Pop. ${state.settlements[v].pop.toLocaleString('en-IN')} · ${stillOpen? 'Alternate route holding via '+ (altSeg[0]? altSeg[0].name:'—') : 'No safe alternate remaining'}</span></div>
+    </div>`;
+  }).join('') : `<div class="cascade-step"><div class="rail-dot"><i style="background:#4FA98D"></i></div><div class="body"><b>No active cascade</b><span>Segment is open — no settlements currently affected.</span></div></div>`;
+
+  wrap.innerHTML = `
+    <div class="card">
+      <div class="detail-head">
+        <div><h4>${s.name}</h4><div class="km">${s.km}</div></div>
+        <span class="status-pill p-${s.status}">${s.status}</span>
+      </div>
+      <div class="readout-big bracket ${s.status==='critical'?'danger':s.status==='low'?'safe':'on'}">
+        <span class="num s-${s.status}">${s.risk.toFixed(2)}</span><span class="max">/ 10</span>
+      </div>
+      <div class="eyebrow" style="margin-bottom:8px;">RISK FACTORS</div>
+      ${factorRows}
+      <div class="detail-actions">
+        ${s.blocked
+          ? `<button class="btn safe" data-cursor="pointer" onclick="unblockSegment('${s.id}')">Unblock — PWD cleared</button>`
+          : `<button class="btn danger" data-cursor="pointer" onclick="blockSegment('${s.id}')">Block road</button>`}
+      </div>
+    </div>
+    <div class="card" style="padding:16px;">
+      <div class="eyebrow" style="margin-bottom:10px;">CASCADE IMPACT</div>
+      <div class="cascade-chain">${cascadeSteps}</div>
+    </div>
+  `;
+}
+
+/* ============================================================
+   BLOCK / UNBLOCK
+   ============================================================ */
+function blockSegment(id){
+  const s = state.segments.find(x=>x.id===id);
+  s.blocked = true;
+  pushAudit('BLOCKED', `${s.name} (${s.km}) — manually confirmed by authority`);
+  toast('Road blocked', `${s.name} marked closed. Cellular alert queued.`, 'danger');
+  render();
+  switchTabSilently('cellular');
+}
+function unblockSegment(id){
+  const s = state.segments.find(x=>x.id===id);
+  s.blocked = false;
+  pushAudit('UNBLOCKED', `${s.name} (${s.km}) — reopened after PWD clearance confirmation`);
+  toast('Road reopened', `${s.name} marked clear for travel.`, 'safe');
+  render();
+}
+function switchTabSilently(name){ /* nudge user, don't force navigate */ }
+
+function pushAudit(action, detail){
+  state.audit.unshift({ ts: nowStamp(), actor:'SDM Kinnaur (Demo)', action, detail });
+  renderAudit();
+  updateTicker();
+}
+
+function updateTicker(){
+  const blocked = state.segments.filter(s=>s.blocked);
+  const el = document.getElementById('ticker');
+  const msg = document.getElementById('tickerMsg');
+  const count = document.getElementById('alertCount');
+  if(blocked.length===0){ el.classList.add('hidden'); count.textContent='0 active'; return; }
+  el.classList.remove('hidden');
+  const s = blocked[0];
+  msg.innerHTML = `<b>${s.name} (${s.km})</b> is blocked — ${s.villages.join(' & ')} affected. ${blocked.length>1? '+'+(blocked.length-1)+' more segment(s) blocked.':''}`;
+  count.textContent = blocked.length+' active';
+}
+
+/* ============================================================
+   AUDIT LOG RENDER
+   ============================================================ */
+function renderAudit(){
+  const body = document.getElementById('auditBody');
+  if(!state.audit.length){ body.innerHTML = `<tr><td colspan="4" class="audit-empty">No actions logged this session.</td></tr>`; return; }
+  body.innerHTML = state.audit.map(a=>`
+    <tr>
+      <td class="ts readout">${a.ts}</td>
+      <td class="actor">${a.actor}</td>
+      <td><span class="badge ${a.action==='BLOCKED'?'danger':a.action==='UNBLOCKED'?'live':'model'}">${a.action}</span></td>
+      <td>${a.detail}</td>
+    </tr>`).join('');
+}
+
+/* ============================================================
+   CELLULAR OPS SIMULATION
+   ============================================================ */
+function drawRadar(reached, tower, unreached, total){
+  const cx=240, cy=240;
+  let svg = `<defs>
+    <radialGradient id="rgrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#D1503F" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#D1503F" stop-opacity="0"/>
+    </radialGradient></defs>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="200" fill="url(#rgrad)"/>`;
+  [60,120,180].forEach(r=>{
+    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#333D49" stroke-width="1" stroke-dasharray="3,4"/>`;
+  });
+  svg += `<text x="${cx+184}" y="${cy-4}" fill="#647080" font-family="JetBrains Mono" font-size="9">10km</text>`;
+  // hazard center
+  svg += `<g transform="translate(${cx},${cy})">
+    <circle r="9" fill="#171B21" stroke="#D1503F" stroke-width="2"/>
+    <path d="M-3,-3 L3,3 M3,-3 L-3,3" stroke="#D1503F" stroke-width="1.6"/>
+  </g>`;
+  // scattered subscriber dots
+  let dots='';
+  const rng = mulberry32(42);
+  for(let i=0;i<total;i++){
+    const a = rng()*Math.PI*2;
+    const r = 20 + rng()*175;
+    const x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r;
+    let color = '#333D49';
+    if(i < reached) color = '#4FA98D';
+    else if(i < reached+tower) color = '#E2A33B';
+    dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.1" fill="${color}" opacity="0.9"/>`;
+  }
+  svg += `<g id="dotlayer">${dots}</g>`;
+  // tower icons
+  const towers = [[cx-140,cy-70],[cx+120,cy+90],[cx-90,cy+130]];
+  towers.forEach(([x,y])=>{
+    svg += `<g transform="translate(${x},${y})">
+      <path d="M0,-10 L-6,10 M0,-10 L6,10 M-3,2 L3,2" stroke="#5C93C9" stroke-width="1.6" fill="none"/>
+      <circle r="1.6" cy="-10" fill="#5C93C9"/>
+    </g>`;
+  });
+  document.getElementById('radarSvg').innerHTML = svg;
+}
+function mulberry32(a){ return function(){ let t=a+=0x6D2B79F5; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; } }
+
+let cellRunning=false;
+function runCellularOps(){
+  if(cellRunning) return;
+  cellRunning = true;
+  const btn = document.getElementById('runNotifyBtn');
+  btn.disabled = true; btn.textContent = 'Dispatching…';
+  const log = document.getElementById('notifyLog');
+  log.innerHTML='';
+  const total = 3240;
+  drawRadar(0,0,0,total);
+  document.getElementById('statTotal').textContent = total.toLocaleString('en-IN');
+  document.getElementById('statReached').textContent = '0';
+  document.getElementById('statTower').textContent = '0';
+
+  addLog('sent','SMS + app push dispatched to all subscribers within 10km of NH‑05 KM 214.');
+
+  let reached=0;
+  const t1 = setInterval(()=>{
+    reached += Math.ceil(total*0.06);
+    if(reached>=2850){ reached=2850; clearInterval(t1);
+      document.getElementById('statReached').textContent = reached.toLocaleString('en-IN');
+      drawRadar(reached,0,0,total);
+      addLog('safe', `${reached.toLocaleString('en-IN')} devices confirmed reached via SMS / app (${Math.round(reached/total*100)}%).`);
+      startTowerPhase(reached,total);
+      return;
+    }
+    document.getElementById('statReached').textContent = reached.toLocaleString('en-IN');
+    drawRadar(reached,0,0,total);
+  },160);
+}
+function startTowerPhase(reached,total){
+  addLog('scan','390 devices unreachable — signal lost. Triangulating via nearest cell towers…');
+  setTimeout(()=>{
+    const tower = 378;
+    document.getElementById('statTower').textContent = tower.toLocaleString('en-IN');
+    drawRadar(reached,tower,0,total);
+    addLog('safe', `${tower} offline devices located via tower triangulation and reached by cell‑broadcast alert.`);
+    const remaining = total-reached-tower;
+    setTimeout(()=>{
+      addLog('warn', `${remaining} device(s) remain unreachable — outside all tower range. Flagged for field team follow‑up.`);
+      pushAudit('ALERT SENT', `Cellular dispatch complete — ${reached.toLocaleString('en-IN')} reached direct, ${tower} via tower broadcast, ${remaining} unresolved.`);
+      const btn = document.getElementById('runNotifyBtn');
+      btn.disabled=false; btn.textContent='Run again';
+      cellRunning=false;
+    }, 900);
+  }, 1400);
+}
+function addLog(kind,msg){
+  const log = document.getElementById('notifyLog');
+  if(log.querySelector('.log-empty')) log.innerHTML='';
+  const icons = {
+    sent: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#5C93C9" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
+    safe: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#4FA98D" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>',
+    scan: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#E2A33B" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+    warn: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#D1503F" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a1 1 0 00.9 1.5h18.6a1 1 0 00.9-1.5L13.7 3.9a1 1 0 00-1.7 0z"/></svg>',
+  };
+  const row = document.createElement('div');
+  row.className='log-row';
+  row.innerHTML = `${icons[kind]||icons.sent}<div class="txt">${msg}<span class="meta">${nowStamp()}</span></div>`;
+  log.prepend(row);
+}
+
+/* ============================================================
+   CAMERA NETWORK
+   ============================================================ */
+const cameras = [
+  { id:'CAM‑01', loc:'KM 210 · Approach', status:'online' },
+  { id:'CAM‑02', loc:'KM 214 · Gateway', status:'online', hazard:true },
+  { id:'CAM‑03', loc:'KM 218 · Switchback', status:'online' },
+  { id:'CAM‑04', loc:'KM 226 · Peo Bypass', status:'low' },
+  { id:'CAM‑05', loc:'Kataula Bypass', status:'online' },
+  { id:'CAM‑06', loc:'Sangla Turnoff', status:'offline' },
+];
+function roadSceneSVG(hazard, actors, blurred){
+  const pattern = `<pattern id="px" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#3a4552"/><rect width="3" height="3" fill="#4a5664"/><rect x="3" y="3" width="3" height="3" fill="#4a5664"/>
+    </pattern>`;
+  let actorSvg = '';
+  if(actors){
+    // parked car with number plate
+    actorSvg += `<g transform="translate(34,182)">
+      <rect x="0" y="0" width="72" height="24" rx="5" fill="#5a6472"/>
+      <rect x="6" y="-9" width="46" height="13" rx="4" fill="#5a6472"/>
+      <circle cx="14" cy="25" r="6" fill="#20262e"/><circle cx="58" cy="25" r="6" fill="#20262e"/>
+      ${blurred
+        ? `<rect x="16" y="6" width="40" height="12" rx="2" fill="url(#px)"/>`
+        : `<rect x="16" y="6" width="40" height="12" rx="2" fill="#EDF1F5"/><text x="36" y="15" text-anchor="middle" font-family="JetBrains Mono" font-size="7" font-weight="700" fill="#171B21">HP09 4521</text>`}
+    </g>`;
+    // pedestrian
+    actorSvg += `<g transform="translate(322,150)">
+      ${blurred
+        ? `<circle cx="0" cy="0" r="10" fill="url(#px)"/>`
+        : `<circle cx="0" cy="0" r="10" fill="#c9a98a"/><circle cx="-3.5" cy="-1" r="1.2" fill="#2a2018"/><circle cx="3.5" cy="-1" r="1.2" fill="#2a2018"/><path d="M-3,3 Q0,5 3,3" stroke="#2a2018" stroke-width="1" fill="none"/>`}
+      <path d="M-9,10 L9,10 L6,42 L-6,42 Z" fill="#4a5664"/>
+    </g>`;
+  }
+  return `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice">
+    <defs>${pattern}</defs>
+    <rect width="400" height="250" fill="#141821"/>
+    <polygon points="0,140 140,40 220,40 400,150 400,250 0,250" fill="#1c222c"/>
+    <polygon points="0,150 150,55 190,55 400,160 400,250 0,250" fill="#232b36"/>
+    <polygon points="60,250 190,110 230,110 320,250" fill="#2b323d"/>
+    <line x1="190" y1="250" x2="240" y2="112" stroke="#4a5461" stroke-width="2" stroke-dasharray="8,10"/>
+    ${hazard ? `<ellipse cx="230" cy="205" rx="26" ry="13" fill="#5b5147"/><ellipse cx="205" cy="222" rx="18" ry="9" fill="#4a423a"/>` : ``}
+    ${actorSvg}
+  </svg>`;
+}
+function renderCameras(){
+  const grid = document.getElementById('camGrid');
+  grid.innerHTML = cameras.map(c=>{
+    const statusMap = { online:['LIVE','#4FA98D'], low:['LOW BANDWIDTH','#E2A33B'], offline:['OFFLINE','#D1503F'] };
+    const [label,color] = statusMap[c.status];
+    let overlay = '';
+    if(c.status!=='offline' && c.hazard){
+      overlay += `<div class="ai-box" style="left:52%; top:74%; width:20%; height:14%;"><span class="lbl">rockfall · 92%</span></div>`;
+    }
+    const showActors = c.status!=='offline' && (c.id==='CAM‑01' || c.id==='CAM‑03');
+    return `<div class="cam-tile">
+      <div class="cam-feed">
+        ${c.status==='offline'
+          ? `<div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#647080; font-family:'JetBrains Mono'; font-size:11px;">
+               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#647080" stroke-width="1.6"><path d="M1 1l22 22M9 9a3 3 0 004.24 4.24M9.88 4.12A9 9 0 0121 12M4.12 9.88A9 9 0 004 12"/></svg>
+               SIGNAL LOST
+             </div>`
+          : roadSceneSVG(c.hazard, showActors, state.privacyOn) + `<div class="scanline"></div>
+             <div class="rec"><i></i>REC</div>
+             <div class="tstamp">${c.loc.toUpperCase()}</div>
+             ${overlay}
+             ${showActors ? `<span class="status-chip" style="left:10px; right:auto; top:32px; background:${state.privacyOn?'#4FA98D22':'#D1503F22'}; color:${state.privacyOn?'#4FA98D':'#D1503F'}; border:1px solid ${state.privacyOn?'#4FA98D55':'#D1503F55'};">${state.privacyOn?'MASKED':'UNMASKED'}</span>` : ''}`}
+        <span class="status-chip" style="background:${color}22; color:${color}; border:1px solid ${color}55;">${label}</span>
+      </div>
+      <div class="cam-meta">
+        <div class="row"><span class="name">${c.id}</span></div>
+        <div class="loc">${c.loc}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function togglePrivacy(){
+  state.privacyOn = !state.privacyOn;
+  document.getElementById('privacySwitch').classList.toggle('on', state.privacyOn);
+  renderCameras();
+  toast(state.privacyOn?'Privacy blur enabled':'Privacy blur disabled', state.privacyOn? 'Faces and number plates are masked in all feeds.':'Raw feed shown — for authorised review only.', state.privacyOn?'safe':'danger');
+}
+
+/* ============================================================
+   ML DETECTION CONSOLE
+   ============================================================ */
+const detectionOutcomes = [
+  { cls:'Rockfall / debris', conf:92.4, bump:0.6, color:'#D1503F' },
+  { cls:'Standing water', conf:87.1, bump:0.4, color:'#D98A3D' },
+  { cls:'Road crack (surface)', conf:81.6, bump:0.2, color:'#5C93C9' },
+  { cls:'No hazard', conf:96.8, bump:0.0, color:'#4FA98D' },
+];
+let detectRunning=false;
+function runDetection(){
+  if(detectRunning) return;
+  detectRunning = true;
+  const overlay = document.getElementById('detectOverlay');
+  const frame = document.getElementById('detectFrame');
+  frame.querySelector('svg').outerHTML = roadSceneSVG(true).match(/<svg[\s\S]*<\/svg>/)[0];
+  overlay.innerHTML = `<div class="spinner"></div>ANALYSING FRAME…`;
+  overlay.style.display='flex';
+  document.getElementById('detectResult').classList.remove('show');
+
+  setTimeout(()=>{
+    const r = detectionOutcomes[Math.floor(Math.random()*detectionOutcomes.length)];
+    overlay.style.display='none';
+    if(r.cls!=='No hazard'){
+      const box = document.createElement('div');
+      box.className='ai-box';
+      box.style.cssText=`position:absolute; left:50%; top:66%; width:22%; height:16%; border-color:${r.color};`;
+      box.innerHTML = `<span class="lbl" style="background:${r.color}">${r.cls} · ${r.conf}%</span>`;
+      frame.appendChild(box);
+    }
+    const circumference = 2*Math.PI*24;
+    const dash = circumference*(r.conf/100);
+    const resWrap = document.getElementById('detectResult');
+    resWrap.classList.add('show');
+    resWrap.innerHTML = `
+      <div class="conf-ring">
+        <svg viewBox="0 0 56 56">
+          <circle cx="28" cy="28" r="24" fill="none" stroke="#333D49" stroke-width="4"/>
+          <circle cx="28" cy="28" r="24" fill="none" stroke="${r.color}" stroke-width="4" stroke-dasharray="${dash} ${circumference}" stroke-linecap="round"/>
+        </svg>
+        <span class="pct readout">${r.conf}%</span>
+      </div>
+      <div class="info">
+        <b>${r.cls} detected</b>
+        <span>CAM‑02 · KM 214 &nbsp;·&nbsp; ${r.bump>0? 'Segment risk +'+r.bump.toFixed(1) : 'No risk adjustment needed'}</span>
+      </div>`;
+
+    if(r.bump>0){
+      const seg = state.segments.find(s=>s.id==='nh05-214');
+      seg.risk = Math.min(10, +(seg.risk + r.bump).toFixed(2));
+      render();
+    }
+    const dlog = document.getElementById('detectLog');
+    if(dlog.querySelector('.log-empty')) dlog.innerHTML='';
+    const row = document.createElement('div');
+    row.className='dlog-row';
+    row.innerHTML = `<span class="l">${nowStamp()} · CAM‑02</span><span class="r" style="color:${r.color}">${r.cls} · ${r.conf}%</span>`;
+    dlog.prepend(row);
+    detectRunning=false;
+  }, 1200);
+}
+
+/* ============================================================
+   TRAVELLER PORTAL LOGIC
+   ============================================================ */
+const routeMap = {
+  'Reckong Peo': ['nh05-214','nh05-peo'],
+  'Kalpa': ['nh05-214','kataula'],
+  'Sangla': ['nh05-214','sangla-turn'],
+  'Chitkul': ['nh05-214','sangla-turn'],
+};
+function checkRoute(){
+  const to = document.getElementById('travTo').value;
+  const from = document.getElementById('travFrom').value;
+  const segIds = routeMap[to] || ['nh05-214'];
+  const segs = segIds.map(id=>state.segments.find(s=>s.id===id));
+  const trouble = segs.find(s=>s.blocked || s.risk>=6);
+  const wrap = document.getElementById('travResult');
+  wrap.classList.add('show');
+
+  if(!trouble){
+    wrap.innerHTML = `
+      <div class="result-banner clear">
+        <svg class="ricon" viewBox="0 0 24 24" fill="none" stroke="#4FA98D" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>
+        <div>
+          <h3>Route clear — proceed as usual</h3>
+          <p>${from} → ${to} shows no active blocks or high-risk segments right now. Normal driving conditions expected.</p>
+          <div class="result-meta">
+            <div class="m"><div class="l">Corridor risk</div><div class="v readout" style="color:#4FA98D">${Math.max(...segs.map(s=>s.risk)).toFixed(1)} / 10</div></div>
+            <div class="m"><div class="l">Est. travel time</div><div class="v readout">4h 20m</div></div>
+          </div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // find alternate: prefer the corridor's known bypass (Kataula) if it's open,
+  // otherwise fall back to the lowest-risk segment not already on this route.
+  const altCandidates = state.segments.filter(s=>!segIds.includes(s.id) && !s.blocked && s.risk<6);
+  const kataula = altCandidates.find(s=>s.id==='kataula');
+  const alt = kataula || altCandidates.sort((a,b)=>a.risk-b.risk)[0];
+
+  if(alt){
+    wrap.innerHTML = `
+      <div class="result-banner alt">
+        <svg class="ricon" viewBox="0 0 24 24" fill="none" stroke="#D98A3D" stroke-width="1.6"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a1 1 0 00.9 1.5h18.6a1 1 0 00.9-1.5L13.7 3.9a1 1 0 00-1.7 0z"/></svg>
+        <div>
+          <h3>Direct route affected — alternate available</h3>
+          <p>${trouble.name} (${trouble.km}) is ${trouble.blocked?'currently blocked':'showing elevated risk'}. An alternate is open via ${alt.name}.</p>
+          <div class="result-meta">
+            <div class="m"><div class="l">Blocked segment</div><div class="v readout" style="color:#D1503F">${trouble.risk.toFixed(1)}</div></div>
+            <div class="m"><div class="l">Alternate risk</div><div class="v readout" style="color:#E2A33B">${alt.risk.toFixed(1)}</div></div>
+            <div class="m"><div class="l">Added time</div><div class="v readout">+45m</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="route-path">
+        <div class="eyebrow">SUGGESTED PATH</div>
+        <div class="route-step bad"><div class="n">✕</div><div class="t">${trouble.name}<small>${trouble.km} — avoid</small></div></div>
+        <div class="route-step good"><div class="n">✓</div><div class="t">${alt.name}<small>${alt.km} — recommended alternate</small></div></div>
+        <div class="route-step good"><div class="n">✓</div><div class="t">${to}<small>Destination — reachable</small></div></div>
+      </div>`;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="result-banner blocked">
+      <svg class="ricon" viewBox="0 0 24 24" fill="none" stroke="#D1503F" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/></svg>
+      <div>
+        <h3>No alternate route currently available</h3>
+        <p>${trouble.name} (${trouble.km}) is blocked and no open alternate exists to ${to} right now. Travel is not advised until the road is cleared.</p>
+        <div class="result-meta">
+          <div class="m"><div class="l">Status</div><div class="v readout" style="color:#D1503F">ISOLATED</div></div>
+          <div class="m"><div class="l">Next reassessment</div><div class="v readout">~2h</div></div>
+        </div>
+      </div>
+    </div>`;
+}
+function subscribeAlert(){ toast('Subscribed', 'You\'ll get an SMS if risk changes on this route.', 'safe'); }
+
+/* ============================================================
+   INIT
+   ============================================================ */
+render();
+</script>
+</body>
+</html>
